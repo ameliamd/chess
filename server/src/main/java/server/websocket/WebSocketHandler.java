@@ -24,6 +24,8 @@ import chess.ChessMove;
 import chess.ChessPosition;
 import chess.InvalidMoveException;
 
+import javax.xml.crypto.Data;
+
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
     private final ConnectionManager connections = new ConnectionManager();
     private final Gson gson = new Gson();
@@ -235,7 +237,41 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     }
 
-    private void resign(Session session, UserGameCommand command) {
+    private void resign(Session session, UserGameCommand command) throws DataAccessException {
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null) {
+            connections.sendToSession(session, new ErrorMessage("Error: Unauthorized"));
+            return;
+        }
+
+        if (command.getGameID() == null) {
+            connections.sendToSession(session, new ErrorMessage("Error: Invalid game ID"));
+            return;
+        }
+
+        GameData gameData = gameDAO.getGame(command.getGameID());
+        if (gameData == null) {
+            connections.sendToSession(session, new ErrorMessage("Error: Game not found"));
+            return;
+        }
+
+        String username = auth.username();
+        if (!username.equals(gameData.whiteUsername()) && !username.equals(gameData.blackUsername())) {
+            connections.sendToSession(session, new ErrorMessage("Error: Observers cannot resign"));
+            return;
+        }
+
+        ChessGame game = gameData.game();
+        if (game.isGameOver()) {
+            connections.sendToSession(session, new ErrorMessage("Error: Game is already over"));
+            return;
+        }
+
+        game.setGameOver(true);
+        gameDAO.updateGame(gameData);
+
+        String note = username + " resigned from the game";
+        connections.broadcast(command.getGameID(), new NotificationMessage(note));
 
     }
 
