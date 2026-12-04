@@ -190,7 +190,48 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         return "" + col + pos.getRow();
     }
 
-    private void leave(Session session, UserGameCommand command) {
+    private void leave(Session session, UserGameCommand command) throws DataAccessException {
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null) {
+            connections.sendToSession(session, new ErrorMessage("Error: Unauthorized"));
+            return;
+        }
+
+        if (command.getGameID() == null) {
+            connections.sendToSession(session, new ErrorMessage("Error: Invalid game ID"));
+            return;
+        }
+
+        GameData gameData = gameDAO.getGame(command.getGameID());
+        if (gameData == null) {
+            connections.sendToSession(session, new ErrorMessage("Error: Game not found"));
+            return;
+        }
+
+        String username = auth.username();
+        if (username.equals(gameData.whiteUsername())) {
+            GameData updated = new GameData(
+                    gameData.gameID(),
+                    null,
+                    gameData.blackUsername(),
+                    gameData.gameName(),
+                    gameData.game()
+            );
+            gameDAO.updateGame(updated);
+        } else if (username.equals(gameData.blackUsername())) {
+            GameData updated = new GameData(
+                    gameData.gameID(),
+                    gameData.whiteUsername(),
+                    null,
+                    gameData.gameName(),
+                    gameData.game()
+            );
+            gameDAO.updateGame(updated);
+        }
+
+        connections.remove(command.getGameID(), session);
+        String note = username + " left the game";
+        connections.broadcast(command.getGameID(), session, new NotificationMessage(note));
 
     }
 
