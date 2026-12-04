@@ -8,10 +8,18 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Scanner;
 
-public class Repl {
+import chess.ChessGame;
+import client.websocket.ServerMessageObserver;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
+import websocket.messages.ServerMessage;
+
+public class Repl implements ServerMessageObserver{
     public enum State{
         SIGNEDOUT,
         SIGNEDIN,
+        INGAME,
         QUIT
     }
 
@@ -21,26 +29,27 @@ public class Repl {
     private String authToken = null;
     private GameData[] gamesList = null;
 
+    private Integer currentGameID = null;
+    private String playerColor = "WHITE";
+    private ChessGame currentGame = null;
+
     public Repl(String serverUrl){
-        this.facade = new ServerFacade(serverUrl);
+        this.facade = new ServerFacade(serverUrl, this);
     }
 
     public void run(){
         System.out.println("Welcome to Chess. Type Help to get started.");
         while (!state.equals(State.QUIT)){
-            if(state == State.SIGNEDOUT){
-                System.out.print("[LOGGED OUT] >>> ");
-            } else {
-                System.out.print("[LOGGED IN] >>> ");
-            }
-
+            printPrompt();
             String input = scanner.nextLine();
 
             try{
-                if(state == State.SIGNEDOUT){
+                if (state == State.SIGNEDOUT){
                     handlePreLogin(input);
-                } else {
+                } else if (state == State.SIGNEDIN){
                     handlePostLogin(input);
+                } else if (state == State.INGAME){
+                    handleGameplay(input);
                 }
             } catch (Exception e) {
                 System.out.println(formatErrorMessage(e));
@@ -215,5 +224,42 @@ public class Repl {
                 break;
 
         }
+    }
+
+    private void printPrompt(){
+        if(state == State.SIGNEDOUT){
+            System.out.print("[LOGGED OUT] >>> ");
+        } else if (state == State.SIGNEDIN){
+            System.out.print("[LOGGED IN] >>> ");
+        } else if (state == State.INGAME){
+            System.out.print("[IN GAME] >>> ");
+        }
+    }
+
+    @Override
+    public void notify(ServerMessage message){
+        switch (message.getServerMessageType()) {
+            case LOAD_GAME -> {
+                LoadGameMessage loadMsg = (LoadGameMessage) message;
+                this.currentGame = loadMsg.getGame();
+                System.out.println();
+                DrawBoard.draw(playerColor);
+                printPrompt();
+            }
+            case NOTIFICATION -> {
+                NotificationMessage notif = (NotificationMessage) message;
+                System.out.println("\n" + notif.getMessage());
+                printPrompt();
+            }
+            case ERROR -> {
+                ErrorMessage err = (ErrorMessage) message;
+                System.out.println("\n" + err.getErrorMessage());
+                printPrompt();
+            }
+        }
+    }
+
+    private void handleGameplay(String input) throws Exception{
+        System.out.println("Gameplay commands coming next. Type 'help' for options.");
     }
 }
