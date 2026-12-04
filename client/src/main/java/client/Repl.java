@@ -15,8 +15,8 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
-public class Repl implements ServerMessageObserver{
-    public enum State{
+public class Repl implements ServerMessageObserver {
+    public enum State {
         SIGNEDOUT,
         SIGNEDIN,
         INGAME,
@@ -33,22 +33,22 @@ public class Repl implements ServerMessageObserver{
     private String playerColor = "WHITE";
     private ChessGame currentGame = null;
 
-    public Repl(String serverUrl){
+    public Repl(String serverUrl) {
         this.facade = new ServerFacade(serverUrl, this);
     }
 
-    public void run(){
+    public void run() {
         System.out.println("Welcome to Chess. Type Help to get started.");
-        while (!state.equals(State.QUIT)){
+        while (!state.equals(State.QUIT)) {
             printPrompt();
             String input = scanner.nextLine();
 
-            try{
-                if (state == State.SIGNEDOUT){
+            try {
+                if (state == State.SIGNEDOUT) {
                     handlePreLogin(input);
-                } else if (state == State.SIGNEDIN){
+                } else if (state == State.SIGNEDIN) {
                     handlePostLogin(input);
-                } else if (state == State.INGAME){
+                } else if (state == State.INGAME) {
                     handleGameplay(input);
                 }
             } catch (Exception e) {
@@ -59,32 +59,32 @@ public class Repl implements ServerMessageObserver{
 
     }
 
-    private String formatErrorMessage(Exception e){
+    private String formatErrorMessage(Exception e) {
         String raw = (e.getMessage() == null) ? "" : e.getMessage();
         String lower = raw.toLowerCase();
-        if (lower.contains("400") || lower.contains("bad request")){
+        if (lower.contains("400") || lower.contains("bad request")) {
             return "Invalid request. Please check your input and try again.";
         }
-        if (lower.contains("401") || lower.contains("unauthorized")){
+        if (lower.contains("401") || lower.contains("unauthorized")) {
             return "Invalid username or password.";
         }
 
-        if (lower.contains("403") || lower.contains("already taken")){
+        if (lower.contains("403") || lower.contains("already taken")) {
             return "That username or game spot is already taken.";
         }
 
-        if (lower.contains("404") || lower.contains("not found")){
+        if (lower.contains("404") || lower.contains("not found")) {
             return "Requested resource was not found.";
         }
-        if (lower.contains("500") || lower.contains("internal server error")){
+        if (lower.contains("500") || lower.contains("internal server error")) {
             return "Server error. Please try again later.";
         }
 
-        if (raw.contains("{") || raw.contains("}")){
+        if (raw.contains("{") || raw.contains("}")) {
             return "Request failed. Please try again.";
         }
 
-        if (raw.isBlank()){
+        if (raw.isBlank()) {
             return "Something went wrong. Please try again.";
         }
         return raw;
@@ -93,30 +93,30 @@ public class Repl implements ServerMessageObserver{
     }
 
 
-    private void handlePreLogin(String input) throws Exception{
+    private void handlePreLogin(String input) throws Exception {
         var tokens = input.trim().toLowerCase().split(" ");
         var cmd = (tokens.length > 0) ? tokens[0] : "help";
         var params = Arrays.copyOfRange(tokens, 1, tokens.length);
 
-        switch(cmd) {
+        switch (cmd) {
             case "register":
-                if(params.length == 3){
+                if (params.length == 3) {
                     AuthData auth = facade.register(params[0], params[1], params[2]);
                     this.authToken = auth.authToken();
                     System.out.println("Registered and logged in successfully!");
                     state = State.SIGNEDIN;
-                } else{
+                } else {
                     System.out.println("Expected: <USERNAME> <PASSWORD> <EMAIL>");
                 }
                 break;
 
             case "login":
-                if(params.length == 2){
+                if (params.length == 2) {
                     AuthData auth = facade.login(params[0], params[1]);
                     this.authToken = auth.authToken();
                     System.out.println("Logged in successfully!");
                     state = State.SIGNEDIN;
-                } else{
+                } else {
                     System.out.println("Expected: <USERNAME> <PASSWORD>");
                 }
                 break;
@@ -136,25 +136,25 @@ public class Repl implements ServerMessageObserver{
 
     }
 
-    private void handlePostLogin(String input) throws Exception{
+    private void handlePostLogin(String input) throws Exception {
         var tokens = input.trim().toLowerCase().split(" ");
-        var cmd =  (tokens.length > 0) ? tokens[0] : "help";
+        var cmd = (tokens.length > 0) ? tokens[0] : "help";
         var params = Arrays.copyOfRange(tokens, 1, tokens.length);
 
         switch (cmd) {
             case "create":
-                if(params.length == 1){
+                if (params.length == 1) {
                     int gameID = facade.createGame(authToken, params[0]);
                     System.out.println("Created game '" + params[0] + "' with ID: " + gameID);
-                }else{
+                } else {
                     System.out.println("Expected: <NAME>");
                 }
                 break;
             case "list":
                 gamesList = facade.listGames(authToken);
-                if(gamesList.length == 0){
+                if (gamesList.length == 0) {
                     System.out.println("No active games.");
-                }else {
+                } else {
                     System.out.println("Active Games:");
                     for (int i = 0; i < gamesList.length; i++) {
                         GameData game = gamesList[i];
@@ -167,9 +167,9 @@ public class Repl implements ServerMessageObserver{
                 }
                 break;
             case "play":
-                if(params.length == 2){
-                    try{
-                        if(gamesList == null){
+                if (params.length == 2) {
+                    try {
+                        if (gamesList == null) {
                             gamesList = facade.listGames(authToken);
                         }
                         int index = Integer.parseInt(params[0]) - 1;
@@ -177,32 +177,38 @@ public class Repl implements ServerMessageObserver{
                         String color = params[1].toUpperCase();
 
                         facade.joinGame(authToken, color, gameID);
+                        this.currentGameID = gameID;
+                        this.playerColor = color;
+                        this.state = State.INGAME;
+                        facade.connectToGame(authToken, gameID);
                         System.out.println("Joined game successfully!!");
-                        DrawBoard.draw(color);
                     } catch (Exception e) {
                         System.out.println("Error joining game. Did you type a valid number and color?");
                     }
-                }else{
+                } else {
                     System.out.println("Expected: <ID> [WHITE|BLACK]");
                 }
                 break;
             case "observe":
-                if(params.length == 1){
-                    try{
-                        if(gamesList == null){
+                if (params.length == 1) {
+                    try {
+                        if (gamesList == null) {
                             gamesList = facade.listGames(authToken);
                         }
-                        int index = Integer.parseInt(params[0]) -1;
-                        if(gamesList == null || index < 0 || index >= gamesList.length){
+                        int index = Integer.parseInt(params[0]) - 1;
+                        if (gamesList == null || index < 0 || index >= gamesList.length) {
                             System.out.println("Invalid game number. Run 'List' to see available games.");
                             break;
                         }
+                        this.currentGameID = gamesList[index].gameID();
+                        this.playerColor = "WHITE";
+                        this.state = State.INGAME;
+                        facade.connectToGame(authToken, currentGameID);
                         System.out.println("Observing game...");
-                        DrawBoard.draw("WHITE");
-                    } catch (NumberFormatException e){
+                    } catch (NumberFormatException e) {
                         System.out.println("Expected a valid game number: <ID>");
                     }
-                    }else {
+                } else {
                     System.out.println("Expected: <ID>");
                 }
                 break;
@@ -226,24 +232,24 @@ public class Repl implements ServerMessageObserver{
         }
     }
 
-    private void printPrompt(){
-        if(state == State.SIGNEDOUT){
+    private void printPrompt() {
+        if (state == State.SIGNEDOUT) {
             System.out.print("[LOGGED OUT] >>> ");
-        } else if (state == State.SIGNEDIN){
+        } else if (state == State.SIGNEDIN) {
             System.out.print("[LOGGED IN] >>> ");
-        } else if (state == State.INGAME){
+        } else if (state == State.INGAME) {
             System.out.print("[IN GAME] >>> ");
         }
     }
 
     @Override
-    public void notify(ServerMessage message){
+    public void notify(ServerMessage message) {
         switch (message.getServerMessageType()) {
             case LOAD_GAME -> {
                 LoadGameMessage loadMsg = (LoadGameMessage) message;
                 this.currentGame = loadMsg.getGame();
                 System.out.println();
-                DrawBoard.draw(playerColor);
+                DrawBoard.draw(currentGame.getBoard(), playerColor);
                 printPrompt();
             }
             case NOTIFICATION -> {
@@ -259,7 +265,34 @@ public class Repl implements ServerMessageObserver{
         }
     }
 
-    private void handleGameplay(String input) throws Exception{
-        System.out.println("Gameplay commands coming next. Type 'help' for options.");
+    private void handleGameplay(String input) throws Exception {
+        var tokens = input.trim().toLowerCase().split("\\s+");
+        var cmd = (tokens.length > 0) ? tokens[0] : "help";
+
+        switch (cmd) {
+            case "redraw" -> {
+                if (currentGame != null) {
+                    DrawBoard.draw(currentGame.getBoard(), playerColor);
+                } else {
+                    System.out.println("No game loaded yet.");
+                }
+            }
+            case "help" -> printGameplayHelp();
+            default -> {
+                System.out.println("Unknown command.");
+                printGameplayHelp();
+            }
+        }
+    }
+
+    private void printGameplayHelp() {
+        System.out.println("redraw - redraw the chess board");
+        System.out.println("leave - leave the current game");
+        System.out.println("move <FROM> <TO> [PROMOTION] - make a move (ex move e2 e4");
+        System.out.println("resign - forfeit the game");
+        System.out.println("highlight <SQUARE> - highlight legal moves (ex highlight e2");
+        System.out.println("help - show possible commands");
+
+
     }
 }

@@ -1,31 +1,36 @@
 package ui;
 
+import chess.ChessBoard;
+import chess.ChessGame;
+import chess.ChessPiece;
+import chess.ChessPosition;
+
 import static ui.EscapeSequences.*;
 
 public class DrawBoard {
-    public static void draw(String playerColor){
+    public static void draw(ChessBoard board, String playerColor){
         System.out.print(ERASE_SCREEN);
 
         if(playerColor.equalsIgnoreCase("BLACK")){
-            drawBlackPerspective();
+            drawBlackPerspective(board);
         }else{
-            drawWhitePerspective();
+            drawWhitePerspective(board);
         }
 
         System.out.print(RESET_BG_COLOR + RESET_TEXT_COLOR);
         System.out.println();
     }
 
-    private static void drawBlackPerspective() {
+    private static void drawBlackPerspective(ChessBoard board) {
         String[] headers = {" h ", " g ", " f ", " e ", " d ", " c ", " b ", " a "};
-        drawBoard(headers, 1, 8, 1);
+        drawBoard(board, headers, 1, 8, 1);
     }
-    private static void drawWhitePerspective() {
+    private static void drawWhitePerspective(ChessBoard board) {
         String[] headers = {" a ", " b ", " c ", " d ", " e ", " f ", " g ", " h "};
-        drawBoard(headers, 8, 1, -1);
+        drawBoard(board, headers, 8, 1, -1);
     }
 
-    private static void drawBoard(String[] headers, int startRow, int endRow, int rowIncrement) {
+    private static void drawBoard(ChessBoard board, String[] headers, int startRow, int endRow, int rowIncrement) {
         drawHeaders(headers);
 
         for(int row = startRow; row != endRow + rowIncrement; row += rowIncrement){
@@ -39,7 +44,8 @@ public class DrawBoard {
                     System.out.print(SET_BG_COLOR_BLACK);
                 }
 
-                System.out.print(getStartPiece(row, actualCol));
+                ChessPiece piece = board.getPiece(new ChessPosition(row, actualCol));
+                System.out.print(getPieceString(piece));
             }
 
             System.out.print(SET_BG_COLOR_LIGHT_GREY + SET_TEXT_COLOR_BLACK + " " + row + " " + RESET_BG_COLOR + "\n");
@@ -56,26 +62,19 @@ public class DrawBoard {
         System.out.print("  " + RESET_BG_COLOR + "\n");
     }
 
-    private static String getStartPiece(int row, int col){
-        if(row == 2) return SET_TEXT_COLOR_RED + WHITE_PAWN;
-        if(row == 7) return SET_TEXT_COLOR_BLUE + BLACK_PAWN;
-
-        if(row == 1){
-            if(col == 1 || col == 8) return SET_TEXT_COLOR_RED + WHITE_ROOK;
-            if(col == 2 || col == 7) return SET_TEXT_COLOR_RED + WHITE_KNIGHT;
-            if(col == 3 || col == 6) return SET_TEXT_COLOR_RED + WHITE_BISHOP;
-            if(col == 4) return SET_TEXT_COLOR_RED + WHITE_QUEEN;
-            if(col == 5) return SET_TEXT_COLOR_RED + WHITE_KING;
-
+    private static String getPieceString(ChessPiece piece){
+        if(piece == null){
+            return EMPTY;
         }
-
-        if(row == 8){
-            if(col == 1 || col == 8) return SET_TEXT_COLOR_BLUE + BLACK_ROOK;
-            if(col == 2 || col == 7) return SET_TEXT_COLOR_BLUE + BLACK_KNIGHT;
-            if(col == 3 || col == 6) return SET_TEXT_COLOR_BLUE + BLACK_BISHOP;
-            if(col == 4) return SET_TEXT_COLOR_BLUE + BLACK_QUEEN;
-            if(col == 5) return SET_TEXT_COLOR_BLUE + BLACK_KING;
+        boolean isWhite = piece.getTeamColor() == ChessGame.TeamColor.WHITE;
+        String color = isWhite ? SET_TEXT_COLOR_RED : SET_TEXT_COLOR_BLUE;
+        return color + switch (piece.getPieceType()) {
+            case KING -> isWhite ? WHITE_KING : BLACK_KING;
+            case QUEEN -> isWhite ? WHITE_QUEEN : BLACK_QUEEN;
+            case BISHOP -> isWhite ? WHITE_BISHOP : BLACK_BISHOP;
+            case KNIGHT -> isWhite ? WHITE_KNIGHT : BLACK_KNIGHT;
+            case ROOK -> isWhite ? WHITE_ROOK : BLACK_ROOK;
+            case PAWN -> isWhite ? WHITE_PAWN : BLACK_PAWN;
+        };
     }
-        return EMPTY;
-}
 }
