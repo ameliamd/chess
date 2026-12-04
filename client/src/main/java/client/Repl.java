@@ -5,7 +5,6 @@ import model.GameData;
 import ui.DrawBoard;
 
 import java.util.Arrays;
-import java.util.Locale;
 import java.util.Scanner;
 
 import chess.ChessGame;
@@ -316,6 +315,19 @@ public class Repl implements ServerMessageObserver {
                     }
                 }
                 facade.makeMove(authToken, currentGameID, new ChessMove(start, end, promo));
+            }
+            case "resign" -> {
+                if (currentGameID == null){
+                    System.out.println("Not connected to a game.");
+                    break;
+                }
+                System.out.print("Are you sure you want to resign? (yes/no): ");
+                String confirm = scanner.nextLine().trim().toLowerCase();
+                if (confirm.equals("yes") || confirm.equals("y")) {
+                    facade.resignGame(authToken, currentGameID);
+                } else {
+                    System.out.println("Resign cancelled.");
+                }
             }
             default -> {
                 System.out.println("Unknown command.");
