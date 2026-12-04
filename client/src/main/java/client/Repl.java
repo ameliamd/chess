@@ -278,10 +278,21 @@ public class Repl implements ServerMessageObserver {
                 }
             }
             case "help" -> printGameplayHelp();
+            case "leave" -> {
+                if(currentGameID != null){
+                    facade.leaveGame(authToken, currentGameID);
+                }
+                this.currentGameID = null;
+                this.currentGame = null;
+                this.playerColor = "WHITE";
+                this.state = State.SIGNEDIN;
+                System.out.println("Left the game");
+            }
             default -> {
                 System.out.println("Unknown command.");
                 printGameplayHelp();
             }
+
         }
     }
 
