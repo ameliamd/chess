@@ -14,6 +14,11 @@ import org.jetbrains.annotations.NotNull;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
+import dataaccess.DataAccessException;
+import model.AuthData;
+import model.GameData;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
     private final ConnectionManager connections = new ConnectionManager();
@@ -60,8 +65,40 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     }
 
-    private void connect(Session session, UserGameCommand command) {
+    private void connect(Session session, UserGameCommand command) throws DataAccessException {
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if(auth == null){
+            connections.sendToSession(session, new ErrorMessage("Error: Unauthorized"));
+            return;
+        }
 
+        if(command.getGameID() == null)
+        {
+            connections.sendToSession(session, new ErrorMessage("Error: Invalid game ID"));
+            return;
+        }
+
+        GameData gameData = gameDAO.getGame(command.getGameID());
+        if(gameData == null){
+            connections.sendToSession(session, new ErrorMessage("Error: Game not found"));
+            return;
+        }
+
+        connections.add(command.getGameID(), session);
+        connections.sendToSession(session, new LoadGameMessage(gameData.game()));
+
+        String username = auth.username();
+        String role;
+        if (username.equals(gameData.whiteUsername())){
+            role = "as white";
+        } else if(username.equals(gameData.blackUsername())){
+            role = "as black";
+        } else{
+            role = "as an observer";
+        }
+
+        String note = username + " joined the game " + role;
+        connections.broadcast(command.getGameID(), session, new NotificationMessage(note));
     }
 
     private void makeMove(Session session, MakeMoveCommand command) {
