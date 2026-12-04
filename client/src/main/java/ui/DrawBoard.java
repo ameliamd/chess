@@ -47,7 +47,8 @@ public class DrawBoard {
         drawBoard(board, headers, 8, 1, -1, selected, highlights);
     }
 
-    private static void drawBoard(ChessBoard board, String[] headers, int startRow, int endRow, int rowIncrement, ChessPosition selected, Set<ChessPosition> highlights) {
+    private static void drawBoard(ChessBoard board, String[] headers, int startRow, int endRow,
+                                  int rowIncrement, ChessPosition selected, Set<ChessPosition> highlights) {
         drawHeaders(headers);
 
         for (int row = startRow; row != endRow + rowIncrement; row += rowIncrement) {
