@@ -10,6 +10,7 @@ import io.javalin.*;
 import service.*;
 import dataaccess.*;
 import dataaccess.sql.*;
+import server.websocket.WebSocketHandler;
 
 public class Server {
 
@@ -40,7 +41,6 @@ public class Server {
     }
 
     public int run(int desiredPort) {
-        javalin.start(desiredPort);
 
         UserDAO userDAO;
         GameDAO gameDAO;
@@ -85,6 +85,15 @@ public class Server {
         JoinGameService joinGameService = new JoinGameService(authDAO, gameDAO);
         JoinGameHandler joinGameHandler = new JoinGameHandler(joinGameService);
         javalin.put("/game", joinGameHandler);
+
+        WebSocketHandler webSocketHandler = new WebSocketHandler(authDAO, gameDAO);
+        javalin.ws("/ws", ws -> {
+            ws.onConnect(webSocketHandler);
+            ws.onMessage(webSocketHandler);
+            ws.onClose(webSocketHandler);
+        });
+
+        javalin.start(desiredPort);
 
         return javalin.port();
     }
