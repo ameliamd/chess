@@ -15,6 +15,10 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
+import chess.ChessMove;
+import chess.ChessPiece;
+import chess.ChessPosition;
+
 public class Repl implements ServerMessageObserver {
     public enum State {
         SIGNEDOUT,
@@ -288,6 +292,31 @@ public class Repl implements ServerMessageObserver {
                 this.state = State.SIGNEDIN;
                 System.out.println("Left the game");
             }
+            case "move" -> {
+                if (tokens.length < 3 || tokens.length > 4){
+                    System.out.println("Expected: move <FROM> <TO> [PROMOTION] (ex. move e2 e4 or move e7 e8 q");
+                    break;
+                }
+                if (currentGameID == null){
+                    System.out.println("Not connected to a game.");
+                    break;
+                }
+                ChessPosition start = parseSquare(tokens[1]);
+                ChessPosition end = parseSquare(tokens[2]);
+                if (start == null || end == null) {
+                    System.out.println("Invalid square. Use column a-h and row 1-8 (ex. e2).");
+                    break;
+                }
+                ChessPiece.PieceType promo = null;
+                if (tokens.length == 4){
+                    promo = parsePromotion(tokens[3]);
+                    if(promo == null){
+                        System.out.println("Invalid promotion piece. Use q, r, b, or n.");
+                        break;
+                    }
+                }
+                facade.makeMove(authToken, currentGameID, new ChessMove(start, end, promo));
+            }
             default -> {
                 System.out.println("Unknown command.");
                 printGameplayHelp();
@@ -305,5 +334,29 @@ public class Repl implements ServerMessageObserver {
         System.out.println("help - show possible commands");
 
 
+    }
+
+    private ChessPosition parseSquare(String square){
+        if (square == null || square.length() != 2){
+            return null;
+        }
+        char colChar = square.charAt(0);
+        char rowChar = square.charAt(1);
+        if (colChar < 'a' || colChar > 'h' || rowChar < '1' || rowChar > '8') {
+            return null;
+        }
+        int col = colChar - 'a' + 1;
+        int row = rowChar - '1' + 1;
+        return new ChessPosition(row, col);
+    }
+
+    private ChessPiece.PieceType parsePromotion(String promo){
+        return switch (promo){
+            case "q", "queen" -> ChessPiece.PieceType.QUEEN;
+            case "r", "rook" -> ChessPiece.PieceType.ROOK;
+            case "b", "bishop" -> ChessPiece.PieceType.BISHOP;
+            case "n", "knight" ->  ChessPiece.PieceType.KNIGHT;
+            default -> null;
+        };
     }
 }
