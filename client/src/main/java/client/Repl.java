@@ -282,7 +282,7 @@ public class Repl implements ServerMessageObserver {
             }
             case "help" -> printGameplayHelp();
             case "leave" -> {
-                if(currentGameID != null){
+                if (currentGameID != null) {
                     facade.leaveGame(authToken, currentGameID);
                 }
                 this.currentGameID = null;
@@ -292,11 +292,11 @@ public class Repl implements ServerMessageObserver {
                 System.out.println("Left the game");
             }
             case "move" -> {
-                if (tokens.length < 3 || tokens.length > 4){
+                if (tokens.length < 3 || tokens.length > 4) {
                     System.out.println("Expected: move <FROM> <TO> [PROMOTION] (ex. move e2 e4 or move e7 e8 q");
                     break;
                 }
-                if (currentGameID == null){
+                if (currentGameID == null) {
                     System.out.println("Not connected to a game.");
                     break;
                 }
@@ -307,9 +307,9 @@ public class Repl implements ServerMessageObserver {
                     break;
                 }
                 ChessPiece.PieceType promo = null;
-                if (tokens.length == 4){
+                if (tokens.length == 4) {
                     promo = parsePromotion(tokens[3]);
-                    if(promo == null){
+                    if (promo == null) {
                         System.out.println("Invalid promotion piece. Use q, r, b, or n.");
                         break;
                     }
@@ -317,7 +317,7 @@ public class Repl implements ServerMessageObserver {
                 facade.makeMove(authToken, currentGameID, new ChessMove(start, end, promo));
             }
             case "resign" -> {
-                if (currentGameID == null){
+                if (currentGameID == null) {
                     System.out.println("Not connected to a game.");
                     break;
                 }
@@ -328,6 +328,29 @@ public class Repl implements ServerMessageObserver {
                 } else {
                     System.out.println("Resign cancelled.");
                 }
+            }
+
+            case "highlight" -> {
+                if (tokens.length != 2) {
+                    System.out.println("Expected: highlight <SQUARE> (ex. highlight e2).");
+                    break;
+                }
+                if (currentGame == null) {
+                    System.out.println("No game loaded yet.");
+                    break;
+                }
+                ChessPosition pos = parseSquare(tokens[1]);
+                if (pos == null) {
+                    System.out.println("Invalid square. Use column a-h and row 1-8 (ex. e2).");
+                    break;
+                }
+                ChessPiece piece = currentGame.getBoard().getPiece(pos);
+                if (piece == null) {
+                    System.out.println("No piece on " + tokens[1] + ".");
+                    break;
+                }
+                var legalMoves = currentGame.validMoves(pos);
+                DrawBoard.draw(currentGame.getBoard(), playerColor, pos, legalMoves);
             }
             default -> {
                 System.out.println("Unknown command.");
@@ -340,16 +363,16 @@ public class Repl implements ServerMessageObserver {
     private void printGameplayHelp() {
         System.out.println("redraw - redraw the chess board");
         System.out.println("leave - leave the current game");
-        System.out.println("move <FROM> <TO> [PROMOTION] - make a move (ex move e2 e4");
+        System.out.println("move <FROM> <TO> [PROMOTION] - make a move (ex move e2 e4)");
         System.out.println("resign - forfeit the game");
-        System.out.println("highlight <SQUARE> - highlight legal moves (ex highlight e2");
+        System.out.println("highlight <SQUARE> - highlight legal moves (ex highlight e2)");
         System.out.println("help - show possible commands");
 
 
     }
 
-    private ChessPosition parseSquare(String square){
-        if (square == null || square.length() != 2){
+    private ChessPosition parseSquare(String square) {
+        if (square == null || square.length() != 2) {
             return null;
         }
         char colChar = square.charAt(0);
@@ -362,12 +385,12 @@ public class Repl implements ServerMessageObserver {
         return new ChessPosition(row, col);
     }
 
-    private ChessPiece.PieceType parsePromotion(String promo){
-        return switch (promo){
+    private ChessPiece.PieceType parsePromotion(String promo) {
+        return switch (promo) {
             case "q", "queen" -> ChessPiece.PieceType.QUEEN;
             case "r", "rook" -> ChessPiece.PieceType.ROOK;
             case "b", "bishop" -> ChessPiece.PieceType.BISHOP;
-            case "n", "knight" ->  ChessPiece.PieceType.KNIGHT;
+            case "n", "knight" -> ChessPiece.PieceType.KNIGHT;
             default -> null;
         };
     }
